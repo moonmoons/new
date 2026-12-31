@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const RELEASE_VERSION = "20261231-4";
+  const RELEASE_VERSION = "20261231-5";
   const views = {
     home: { main: "./main.html" },
     portfolio: { sidebar: "./layout/sidebar_portfolid.html", main: "./board.html" },
