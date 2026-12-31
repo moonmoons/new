@@ -227,3 +227,18 @@ footer a { color: #d2e8ff; text-decoration: underline; }
   .navbar { padding: .75rem; }
   .hero { padding: 1.5rem .85rem; }
 }
+/* Career portfolio: readable content at desktop and mobile widths. */
+.career-list { max-width: 100%; }
+.career-list h1 { margin-bottom: 1rem; font-size: clamp(1.45rem, 4vw, 2rem); }
+.career-entry { margin: 1rem 0; padding: clamp(.9rem, 2.5vw, 1.5rem); border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+.career-entry h2 { margin: 0 0 .6rem; color: var(--accent); }
+.career-project { display: block; margin-top: .25rem; font-size: .78em; font-weight: 600; color: var(--text); }
+.career-meta, .career-tech { color: #44576a; font-size: .92rem; margin: .55rem 0; }
+.career-entry ul, .career-competencies { margin: .75rem 0; padding-left: 1.25rem; }
+.career-entry li + li, .career-competencies li + li { margin-top: .35rem; }
+.career-section-title { margin-top: 1.5rem; }
+@media (max-width: 767px) {
+  .career-meta span { display: none; }
+  .career-meta strong:not(:first-child) { margin-left: .6rem; }
+  .career-entry h2 { overflow-wrap: anywhere; }
+}

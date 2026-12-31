@@ -1,5 +1,6 @@
 (() => {
   "use strict";
+  const RELEASE_VERSION = "20261231-3";
   const views = {
     home: { main: "./main.html" },
     portfolio: { sidebar: "./layout/sidebar_portfolid.html", main: "./board.html" },
@@ -14,7 +15,9 @@
     requests.set(container, controller);
     container.setAttribute("aria-busy", "true");
     try {
-      const response = await fetch(path, { signal: controller.signal });
+      const url = new URL(path, document.baseURI);
+      url.searchParams.set("v", RELEASE_VERSION);
+      const response = await fetch(url, { cache: "no-cache", signal: controller.signal });
       if (!response.ok) throw new Error("HTTP " + response.status + ": " + path);
       const html = await response.text();
       if (controller.signal.aborted) return false;
