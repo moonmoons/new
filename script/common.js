@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const RELEASE_VERSION = "20261231-3";
+  const RELEASE_VERSION = "20261231-4";
   const views = {
     home: { main: "./main.html" },
     portfolio: { sidebar: "./layout/sidebar_portfolid.html", main: "./board.html" },
@@ -21,11 +21,14 @@
       if (!response.ok) throw new Error("HTTP " + response.status + ": " + path);
       const html = await response.text();
       if (controller.signal.aborted) return false;
+      if (container.id === "main-content") window.InquiryBoard?.unmount();
       container.innerHTML = html;
+      if (container.id === "main-content") window.InquiryBoard?.mount(container);
       return true;
     } catch (error) {
       if (error.name === "AbortError") return false;
       console.error(error);
+      if (container.id === "main-content") window.InquiryBoard?.unmount();
       const message = document.createElement("p");
       message.className = "error-message";
       message.textContent = "내용을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.";
@@ -57,28 +60,7 @@
       if (success) selectMenu(document.querySelectorAll(".load-page"), link);
     });
 
-    document.addEventListener("submit", event => {
-      if (event.target.id !== "boardForm") return;
-      event.preventDefault();
-      const form = event.target;
-      const title = form.elements.title.value.trim();
-      const content = form.elements.content.value.trim();
-      const status = document.getElementById("boardStatus");
-      if (!title || !content) {
-        status.textContent = "제목과 내용을 모두 입력해 주세요.";
-        return;
-      }
-      const post = document.createElement("article");
-      post.className = "post";
-      const heading = document.createElement("h2");
-      heading.textContent = title;
-      const body = document.createElement("p");
-      body.textContent = content;
-      post.append(heading, body);
-      document.getElementById("postList").prepend(post);
-      form.reset();
-      status.textContent = "게시글이 추가되었습니다.";
-    });
+
   }
 
   async function init() {

@@ -1,11 +1,80 @@
-<h2>간단한 게시판</h2>
-<p class="demo-note">화면에서 동작하는 게시판 예제입니다. 페이지를 이동하거나 새로고침하면 작성한 글은 초기화됩니다.</p>
-<form class="board-form" id="boardForm">
-  <label for="title">제목</label>
-  <input type="text" id="title" name="title" placeholder="제목을 입력하세요" maxlength="150" required>
-  <label for="content">내용</label>
-  <textarea id="content" name="content" placeholder="내용을 입력하세요" rows="5" maxlength="5000" required></textarea>
-  <button type="submit">게시하기</button>
-  <p id="boardStatus" role="status"></p>
-</form>
-<div id="postList" aria-label="게시글 목록"></div>
+<section id="vue-inquiry-board" class="inquiry-board" aria-labelledby="board-heading">
+  <div class="ib-heading">
+    <div>
+      <p class="ib-eyebrow">Vue 3 · JSON</p>
+      <h1 id="board-heading">문의사항 게시판</h1>
+      <p class="ib-description">게시글을 등록하고 조회·수정·삭제할 수 있는 포트폴리오 예제입니다.</p>
+    </div>
+  </div>
+  <p class="ib-loading" v-if="loading" role="status">게시판을 불러오는 중입니다.</p>
+  <div v-cloak v-else>
+    <div class="ib-mode" :class="{ 'ib-mode-file': mode === 'file' }">
+      <div><strong>{{ mode === 'file' ? 'JSON 파일 저장 모드' : '브라우저 데모 모드' }}</strong>
+        <p>{{ mode === 'file' ? '등록한 내용은 이 컴퓨터의 JSON 파일에 저장됩니다.' : '작성한 글은 현재 브라우저에만 저장됩니다. 운영자에게 전달되지 않으니 실제 개인정보는 입력하지 마세요.' }}</p>
+      </div>
+      <div class="ib-file-actions">
+        <button type="button" class="ib-button ib-secondary" @click="exportFile" :disabled="busy">JSON 내보내기</button>
+        <button type="button" class="ib-button ib-secondary" @click="$refs.filePicker.click()" :disabled="busy">JSON 불러오기</button>
+        <input type="file" ref="filePicker" accept=".json,application/json" @change="importFile" hidden>
+      </div>
+    </div>
+    <p v-if="status" class="ib-status" :class="{ 'ib-error': isError }" role="status" aria-live="polite">{{ status }}</p>
+    <div v-if="screen === 'list'">
+      <div class="ib-toolbar">
+        <div class="ib-search">
+          <label class="ib-sr-only" for="ib-search">게시글 검색</label>
+          <input id="ib-search" type="search" v-model.trim="query" maxlength="100" placeholder="제목, 내용, 작성자 검색">
+          <label class="ib-sr-only" for="ib-category-filter">문의 유형</label>
+          <select id="ib-category-filter" v-model="categoryFilter">
+            <option value="">전체 유형</option>
+            <option v-for="item in categories" :key="item">{{ item }}</option>
+          </select>
+        </div>
+        <button type="button" class="ib-button ib-primary" @click="openCreate" :disabled="busy || storageBlocked">글쓰기</button>
+      </div>
+      <div class="ib-count">전체 {{ posts.length }}건 <span v-if="query || categoryFilter"> · 검색 결과 {{ filtered.length }}건</span></div>
+      <div v-if="!paged.length" class="ib-empty">표시할 게시글이 없습니다.</div>
+      <div v-else class="ib-list" aria-label="게시글 목록">
+        <article v-for="post in paged" :key="post.id" class="ib-list-row">
+          <div class="ib-list-main">
+            <span class="ib-category">{{ post.category }}</span>
+            <button type="button" class="ib-title" @click="openDetail(post.id)">{{ post.title }}</button>
+          </div>
+          <div class="ib-meta"><span>{{ post.author }}</span><time :datetime="post.createdAt">{{ formatDate(post.createdAt) }}</time></div>
+        </article>
+      </div>
+      <nav v-if="pageCount > 1" class="ib-pagination" aria-label="게시글 페이지">
+        <button type="button" class="ib-button ib-secondary" @click="page--" :disabled="page <= 1">이전</button>
+        <span>{{ page }} / {{ pageCount }}</span>
+        <button type="button" class="ib-button ib-secondary" @click="page++" :disabled="page >= pageCount">다음</button>
+      </nav>
+    </div>
+    <article v-else-if="screen === 'detail' && selected" class="ib-panel">
+      <button type="button" class="ib-back" @click="backToList">← 목록</button>
+      <p class="ib-category">{{ selected.category }}</p>
+      <h2>{{ selected.title }}</h2>
+      <p class="ib-meta"><span>{{ selected.author }}</span><time :datetime="selected.createdAt">{{ formatDate(selected.createdAt) }}</time></p>
+      <p v-if="selected.updatedAt !== selected.createdAt" class="ib-updated">수정 {{ formatDate(selected.updatedAt) }}</p>
+      <div class="ib-content">{{ selected.content }}</div>
+      <div class="ib-panel-actions">
+        <button type="button" class="ib-button ib-secondary" @click="openEdit" :disabled="busy || storageBlocked">수정</button>
+        <button type="button" class="ib-button ib-danger" @click="removeSelected" :disabled="busy || storageBlocked">삭제</button>
+        <button type="button" class="ib-button ib-secondary" @click="backToList">목록</button>
+      </div>
+    </article>
+    <form v-else-if="screen === 'form'" class="ib-panel ib-form" @submit.prevent="submit" autocomplete="off">
+      <button type="button" class="ib-back" @click="cancelForm" :disabled="busy">← 돌아가기</button>
+      <h2>{{ editingId ? '문의 수정' : '문의 등록' }}</h2>
+      <div class="ib-form-grid">
+        <label>문의 유형<select v-model="form.category" required><option v-for="item in categories" :key="item">{{ item }}</option></select></label>
+        <label>작성자<input v-model.trim="form.author" maxlength="30" required placeholder="별명 또는 예시 작성자"></label>
+      </div>
+      <label>제목<input v-model.trim="form.title" maxlength="100" required placeholder="문의 제목을 입력하세요"></label>
+      <label>내용<textarea v-model="form.content" maxlength="2000" required rows="7" placeholder="문의 내용을 입력하세요. 실제 연락처 등 개인정보는 입력하지 마세요."></textarea><span class="ib-char">{{ form.content.length }} / 2000</span></label>
+      <div class="ib-panel-actions">
+        <button type="submit" class="ib-button ib-primary" :disabled="busy || storageBlocked">{{ busy ? '저장 중…' : (editingId ? '수정 저장' : '등록') }}</button>
+        <button type="button" class="ib-button ib-secondary" @click="cancelForm" :disabled="busy">취소</button>
+      </div>
+    </form>
+  </div>
+</section>
