@@ -1,18 +1,21 @@
-
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="./script/common.js"></script>
-
-<script>
-  $(function () {
-    $("#main-content").load("./main.html"); // 첫 진입 시 로딩할 메인 페이지
-  });
-</script>
-
-<body>
-<div class="grid-container hide-sidebar">
-  <header id="header"></header>
-  <aside id="sidebar"></aside>
-  <main id="main-content"></main>
-  <footer id="footer"></footer>
-</div>
-
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Home | MySite</title>
+  <link rel="stylesheet" href="./css/style.css">
+  <script src="./script/common.js" defer></script>
+</head>
+<body data-view="home">
+  <div class="grid-container hide-sidebar">
+    <header id="header"></header>
+    <aside id="sidebar" aria-label="하위 메뉴" hidden></aside>
+    <main id="main-content" aria-busy="true">
+      <p class="loading-message">페이지를 불러오는 중입니다.</p>
+      <noscript>이 사이트의 메뉴를 사용하려면 JavaScript를 활성화해 주세요.</noscript>
+    </main>
+    <footer id="footer"></footer>
+  </div>
+</body>
+</html>

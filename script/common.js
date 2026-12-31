@@ -1,47 +1,106 @@
-$(() => {/* <= ES6(ECMAScript 6 바스크립트의 6번째 주요 버전) $(function () {*/
-    $("#header").load("./layout/header.html");
-    $("#footer").load("./layout/footer.html");
- // 사이드바에서 페이지 이동
-    $(document).on('click', '.load-page', function (e) {
-      e.preventDefault(); // 링크 이동 막기
-      const page = $(this).data('page');
-      $('#main-content').load(page);
-      $('.load-page').removeClass("active");
-      $(this).addClass('active');
-    });
-  });
+(() => {
+  "use strict";
+  const views = {
+    home: { main: "./main.html" },
+    portfolio: { sidebar: "./layout/sidebar_portfolid.html", main: "./board.html" },
+    history: { sidebar: "./layout/sidebar.html", main: "./history/page_main.html" }
+  };
+  const requests = new WeakMap();
 
-
-function page_change(a){
-
-    $('.nav-button').removeClass('active');
-    $('#'+event.target.id).addClass('active');
-    /*$('.grid-container').toggleClass('hide-sidebar');*/
-    //메일화면
-    if('nav_home' == event.target.id ){
-        window.location.href= './index.html';
-        $('.grid-container').removeClass('hide-sidebar');
-        $('#'+event.target.id).addClass('hide-sidebar');
-    }//포트폴리오
-    else if('nav_portfolio' == event.target.id ){
-        $('.grid-container').removeClass('hide-sidebar');
-
-        $("#sidebar").load("./layout/sidebar_portfolid.html");
-        $("#main-content").load("./board.html");
-    }//이력정보
-    else if('nav_history' == event.target.id ){
-        $('.grid-container').removeClass('hide-sidebar');
-
-        $("#sidebar").load("./layout/sidebar.html");
-        $("#main-content").load("./history/page_main.html");
-    }//작업일정
-    else if('nav_schedule' == event.target.id ){
-        $('.grid-container').removeClass('hide-sidebar');
-
-        $("#sidebar").load("./layout/sidebar_schedule.html");
-        $("#main-content").load("./schedule.html");
+  async function loadFragment(container, path) {
+    if (!container) return false;
+    requests.get(container)?.abort();
+    const controller = new AbortController();
+    requests.set(container, controller);
+    container.setAttribute("aria-busy", "true");
+    try {
+      const response = await fetch(path, { signal: controller.signal });
+      if (!response.ok) throw new Error("HTTP " + response.status + ": " + path);
+      const html = await response.text();
+      if (controller.signal.aborted) return false;
+      container.innerHTML = html;
+      return true;
+    } catch (error) {
+      if (error.name === "AbortError") return false;
+      console.error(error);
+      const message = document.createElement("p");
+      message.className = "error-message";
+      message.textContent = "내용을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.";
+      container.replaceChildren(message);
+      return false;
+    } finally {
+      if (requests.get(container) === controller) {
+        requests.delete(container);
+        container.setAttribute("aria-busy", "false");
+      }
     }
-}
+  }
 
+  function selectMenu(links, selected) {
+    links.forEach(link => {
+      const active = link === selected;
+      link.classList.toggle("active", active);
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+  }
 
+  function bindEvents() {
+    document.addEventListener("click", async event => {
+      const link = event.target.closest("a.load-page[data-page]");
+      if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const success = await loadFragment(document.getElementById("main-content"), link.dataset.page);
+      if (success) selectMenu(document.querySelectorAll(".load-page"), link);
+    });
 
+    document.addEventListener("submit", event => {
+      if (event.target.id !== "boardForm") return;
+      event.preventDefault();
+      const form = event.target;
+      const title = form.elements.title.value.trim();
+      const content = form.elements.content.value.trim();
+      const status = document.getElementById("boardStatus");
+      if (!title || !content) {
+        status.textContent = "제목과 내용을 모두 입력해 주세요.";
+        return;
+      }
+      const post = document.createElement("article");
+      post.className = "post";
+      const heading = document.createElement("h2");
+      heading.textContent = title;
+      const body = document.createElement("p");
+      body.textContent = content;
+      post.append(heading, body);
+      document.getElementById("postList").prepend(post);
+      form.reset();
+      status.textContent = "게시글이 추가되었습니다.";
+    });
+  }
+
+  async function init() {
+    bindEvents();
+    const viewName = document.body.dataset.view || "home";
+    const view = views[viewName] || views.home;
+    const sidebar = document.getElementById("sidebar");
+    await Promise.all([
+      loadFragment(document.getElementById("header"), "./layout/header.html").then(ok => {
+        if (ok) {
+          const links = document.querySelectorAll(".nav-button");
+          selectMenu(links, Array.from(links).find(link => link.dataset.view === viewName));
+        }
+      }),
+      loadFragment(document.getElementById("footer"), "./layout/footer.html"),
+      view.sidebar ? loadFragment(sidebar, view.sidebar).then(ok => {
+        if (ok) {
+          const links = sidebar.querySelectorAll(".load-page");
+          selectMenu(links, Array.from(links).find(link => link.classList.contains("active")));
+        }
+      }) : Promise.resolve(),
+      loadFragment(document.getElementById("main-content"), view.main)
+    ]);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
